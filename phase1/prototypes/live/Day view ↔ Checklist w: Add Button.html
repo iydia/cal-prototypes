@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day view → Task checklist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #2F5BEA;
+    --ink: #16181D;
+    --muted: #5B606B;
+    --ground: #F6F6F3;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #E4E4DF;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--ink);
+  }
+  .phone {
+    position: relative;
+    width: 390px;
+    height: 844px;
+    background: var(--ground);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 28px;
+    box-shadow: 0 20px 60px rgba(22, 24, 29, .18);
+  }
+  @media (max-width: 420px) {
+    body { align-items: stretch; }
+    .phone { width: 100%; border-radius: 0; box-shadow: none; }
+  }
+
+  /* Header */
+  header { padding: 28px 20px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .title-row { display: flex; justify-content: space-between; align-items: flex-end; }
+  .eyebrow { font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: .02em; }
+  h1 { margin: 2px 0 0; font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+  .count { font-size: 13px; font-weight: 500; color: var(--muted); padding-bottom: 4px; }
+
+  .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; background: #E9E9E4; border-radius: 12px; }
+  .seg button {
+    height: 40px; border: 0; border-radius: 9px; font: 600 14px Inter, system-ui, sans-serif;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+    background: transparent; color: var(--muted);
+    transition: background-color .2s, color .2s, box-shadow .2s;
+  }
+  .seg button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(22, 24, 29, .12); }
+
+  .progress { height: 4px; background: #E3E3DE; border-radius: 2px; overflow: hidden; }
+  .progress > div { height: 100%; width: 0; background: var(--accent); border-radius: 2px; transition: width .4s ease; }
+
+  /* Timeline */
+  .timeline { position: relative; flex: 1; margin-bottom: 20px; }
+  .hour, .now { position: absolute; left: 0; right: 0; height: 0; transition: opacity .35s ease; }
+  .hour span { position: absolute; left: 12px; top: -7px; width: 36px; font-size: 11px; font-weight: 500; color: #6A6F7A; text-align: right; }
+  .hour i { position: absolute; left: 56px; right: 0; top: 0; border-top: 1px solid #E1E1DC; }
+  .now { left: 50px; z-index: 2; }
+  .now b { position: absolute; left: 0; top: -4px; width: 8px; height: 8px; border-radius: 4px; background: #D9480F; }
+  .now i { position: absolute; left: 6px; right: 0; top: 0; border-top: 2px solid #D9480F; }
+  .list .hour, .list .now { opacity: 0; }
+
+  .ev {
+    position: absolute; right: 16px; border-radius: 10px; overflow: hidden;
+    display: flex; z-index: 1;
+    transition: top .55s var(--ease), height .55s var(--ease), left .55s var(--ease),
+                padding .55s var(--ease), background-color .3s, color .3s;
+  }
+  .ev:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ev .cb { flex: none; display: flex; align-items: center; overflow: hidden; transition: width .45s var(--ease), opacity .3s; }
+  .ev input { margin: 0; width: 22px; height: 22px; accent-color: var(--accent); cursor: pointer; }
+  .ev .text { min-width: 0; flex: 1; display: flex; justify-content: space-between; }
+  .ev .t { line-height: 1.25; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev .m { font-size: 11px; line-height: 1.25; font-weight: 500; white-space: nowrap; }
+
+  /* Add button + radial menu */
+  .fab {
+    position: absolute; right: 20px; bottom: 24px; z-index: 7;
+    width: 60px; height: 60px; border: 0; border-radius: 30px;
+    background: var(--accent); color: #fff; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 6px 16px rgba(22, 24, 29, .22);
+    transition: transform .18s var(--ease), box-shadow .18s;
+  }
+  .fab:hover { transform: scale(1.08); box-shadow: 0 10px 24px rgba(22, 24, 29, .28); }
+  .fab svg { transition: transform .3s var(--ease); }
+  .open .fab svg { transform: rotate(45deg); }
+
+  .scrim { position: absolute; inset: 0; border: 0; padding: 0; background: transparent; z-index: 5; display: none; cursor: default; }
+  .open .scrim { display: block; }
+
+  .pop {
+    position: absolute; right: 50px; bottom: 54px; width: 200px; height: 200px; z-index: 6;
+    transform-origin: 100% 100%;
+    opacity: 0; transform: scale(.35) rotate(-25deg); pointer-events: none; visibility: hidden;
+    transition: opacity .2s ease, transform .25s var(--ease), visibility .25s;
+  }
+  .open .pop { opacity: 1; transform: none; pointer-events: auto; visibility: visible; }
+  .ring {
+    position: absolute; right: -40px; bottom: -40px; overflow: visible; pointer-events: none;
+    filter: drop-shadow(0 10px 22px rgba(22, 24, 29, .16)) drop-shadow(0 1px 2px rgba(22, 24, 29, .08));
+  }
+  .opt {
+    position: absolute; width: 52px; height: 52px; border: 0; padding: 0; border-radius: 26px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: transform .18s var(--ease);
+  }
+  .opt:hover { transform: scale(1.14); }
+  .fab:focus-visible, .opt:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .opt.task     { right: 66px;  bottom: -26px; background: #E4EAFB; color: #1C2F72; }
+  .opt.event    { right: 44px;  bottom: 33px;  background: #FBEBD3; color: #5C3A06; }
+  .opt.deadline { right: -10px; bottom: 65px;  background: #FCE3DA; color: #8A2A08; }
+  .opt.more     { right: -40px; bottom: 66px;  width: 24px; height: 44px; border-radius: 12px; background: transparent; color: #3D414A; }
+</style>
+</head>
+<body>
+<main class="phone" id="app">
+  <header>
+    <div class="title-row">
+      <div>
+        <div class="eyebrow">FRIDAY</div>
+        <h1>November 27</h1>
+      </div>
+      <span class="count" id="count">0 of 0 done</span>
+    </div>
+
+    <div class="seg" role="group" aria-label="View">
+      <button type="button" id="btnDay" aria-pressed="true">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        Day
+      </button>
+      <button type="button" id="btnList" aria-pressed="false">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 7 2 2 4-4M4 17l2 2 4-4M14 7h6M14 17h6"/></svg>
+        Checklist
+      </button>
+    </div>
+
+    <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+  </header>
+
+  <div class="timeline" id="timeline"></div>
+
+  <button type="button" class="scrim" id="scrim" aria-label="Close add menu"></button>
+
+  <div class="pop" role="menu" aria-label="Add new">
+    <svg class="ring" aria-hidden="true" width="200" height="200" viewBox="0 0 200 200"><path d="M68 160A92 92 0 0 1 188.4 72.5" fill="none" stroke="#fff" stroke-width="64" stroke-linecap="round"/></svg>
+    <button type="button" role="menuitem" class="opt task" aria-label="Add task" title="Task">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8 12.5 2.8 2.8L16.5 9"/></svg>
+    </button>
+    <button type="button" role="menuitem" class="opt event" aria-label="Add event" title="Event">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M16 2.5v4M8 2.5v4M3 10h18M8 14.5h3"/></svg>
+    </button>
+    <button type="button" role="menuitem" class="opt deadline" aria-label="Add deadline" title="Deadline">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><circle cx="12" cy="19.5" r=".6" fill="currentColor"/></svg>
+    </button>
+    <button type="button" role="menuitem" class="opt more" aria-label="More options" title="More">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>
+    </button>
+  </div>
+
+  <button type="button" class="fab" id="fab" aria-label="Add" aria-expanded="false" aria-haspopup="menu">
+    <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+</main>
+
+<script>
+(function () {
+  // ---- Data: edit these to change the day ----
+  // [id, title, startHour, startMinute, durationMinutes, kind ('meet' | 'task'), initiallyDone]
+  var EVENTS = [
+    ['s', 'Team stand-up',               8,  0,  15, 'meet', true],
+    ['i', 'Clear inbox',                 8,  30, 30, 'task', true],
+    ['r', 'Deep work: Q4 roadmap draft', 9,  15, 120, 'task', false],
+    ['c', 'Design critique',             11, 30, 45, 'meet', false],
+    ['l', 'Lunch with Priya',            12, 30, 60, 'meet', false],
+    ['u', 'Customer interviews',         14, 0,  90, 'meet', false],
+    ['e', 'Approve expense reports',     15, 45, 15, 'task', false],
+    ['o', '1:1 with Sam',                16, 15, 45, 'meet', false],
+    ['p', 'Plan tomorrow',               17, 15, 30, 'task', false]
+  ];
+  var DAY_START = 8, DAY_END = 18, HOUR_PX = 62, ROW = 52, GAP = 8;
+  var NOW = { h: 12, m: 47 };
+
+  var state = { mode: 'day', menuOpen: false, done: {} };
+  EVENTS.forEach(function (e) { state.done[e[0]] = e[6]; });
+
+  var app = document.getElementById('app');
+  var timeline = document.getElementById('timeline');
+
+  function fmt(min) {
+    var h = Math.floor(min / 60), mm = min % 60;
+    return ((h + 11) % 12 + 1) + (mm ? ':' + String(mm).padStart(2, '0') : '') + (h < 12 ? 'am' : 'pm');
+  }
+  function dur(d) {
+    if (d < 60) return d + 'm';
+    return d % 60 ? Math.floor(d / 60) + 'h ' + (d % 60) + 'm' : d / 60 + 'h';
+  }
+
+  // Build hour grid and now-line once.
+  for (var h = DAY_START; h <= DAY_END; h++) {
+    var row = document.createElement('div');
+    row.className = 'hour';
+    row.setAttribute('aria-hidden', 'true');
+    row.style.top = (h - DAY_START) * HOUR_PX + 'px';
+    row.innerHTML = '<span>' + ((h + 11) % 12 + 1) + (h < 12 ? ' AM' : ' PM') + '</span><i></i>';
+    timeline.appendChild(row);
+  }
+  var now = document.createElement('div');
+  now.className = 'now';
+  now.setAttribute('aria-hidden', 'true');
+  now.style.top = ((NOW.h * 60 + NOW.m - DAY_START * 60) / 60) * HOUR_PX + 'px';
+  now.innerHTML = '<b></b><i></i>';
+  timeline.appendChild(now);
+
+  // Build event blocks once; render() only updates styles so CSS transitions animate.
+  var nodes = EVENTS.map(function (e) {
+    var label = document.createElement('label');
+    label.className = 'ev';
+    var cb = document.createElement('span'); cb.className = 'cb';
+    var input = document.createElement('input');
+    input.type = 'checkbox';
+    input.setAttribute('aria-label', e[1]);
+    input.addEventListener('change', function () { state.done[e[0]] = input.checked; render(); });
+    cb.appendChild(input);
+    var text = document.createElement('span'); text.className = 'text';
+    var t = document.createElement('span'); t.className = 't'; t.textContent = e[1];
+    var m = document.createElement('span'); m.className = 'm';
+    text.appendChild(t); text.appendChild(m);
+    label.appendChild(cb); label.appendChild(text);
+    timeline.appendChild(label);
+    return { label: label, cb: cb, input: input, text: text, t: t, m: m };
+  });
+
+  function render() {
+    var list = state.mode === 'list';
+    app.classList.toggle('list', list);
+    app.classList.toggle('open', state.menuOpen);
+
+    document.getElementById('btnDay').setAttribute('aria-pressed', String(!list));
+    document.getElementById('btnList').setAttribute('aria-pressed', String(list));
+    var fab = document.getElementById('fab');
+    fab.setAttribute('aria-expanded', String(state.menuOpen));
+    fab.setAttribute('aria-label', state.menuOpen ? 'Close add menu' : 'Add');
+
+    var doneCount = 0;
+    EVENTS.forEach(function (e, i) {
+      var n = nodes[i];
+      var start = e[2] * 60 + e[3], d = e[4], meet = e[5] === 'meet';
+      var done = !!state.done[e[0]];
+      if (done) doneCount++;
+      var short = d < 30;
+      var oneLine = list || short;
+      var s = n.label.style;
+
+      s.top = (list ? i * (ROW + GAP) + 8 : ((start - DAY_START * 60) / 60) * HOUR_PX) + 'px';
+      s.height = (list ? ROW : Math.max((d / 60) * HOUR_PX - 2, 16)) + 'px';
+      s.left = (list ? 16 : 58) + 'px';
+      s.padding = list ? '0 14px' : (short ? '0 10px' : '6px 10px');
+      s.alignItems = oneLine ? 'center' : 'flex-start';
+      s.gap = (list ? 12 : 0) + 'px';
+      s.background = list ? '#FFFFFF' : (meet ? '#E4EAFB' : '#FBEBD3');
+      s.color = list ? '#16181D' : (meet ? '#1C2F72' : '#5C3A06');
+      s.cursor = list ? 'pointer' : 'default';
+      s.transitionDelay = (list ? i : EVENTS.length - 1 - i) * 30 + 'ms';
+
+      n.cb.style.width = (list ? 22 : 0) + 'px';
+      n.cb.style.opacity = list ? 1 : 0;
+      n.input.checked = done;
+      n.input.disabled = !list;
+
+      n.text.style.flexDirection = oneLine ? 'row' : 'column';
+      n.text.style.gap = (oneLine ? 8 : 2) + 'px';
+      n.t.style.fontSize = (list ? 15 : (short ? 11 : 13)) + 'px';
+      n.t.style.textDecoration = list && done ? 'line-through' : 'none';
+      n.t.style.opacity = list && done ? .5 : 1;
+      n.m.textContent = list ? dur(d) + ' · ' + fmt(start)
+        : (short ? fmt(start) : fmt(start) + ' – ' + fmt(start + d) + ' · ' + dur(d));
+      n.m.style.opacity = list ? (done ? .45 : .62) : .8;
+    });
+
+    document.getElementById('count').textContent = doneCount + ' of ' + EVENTS.length + ' done';
+    document.getElementById('bar').style.width = Math.round(doneCount / EVENTS.length * 100) + '%';
+  }
+
+  document.getElementById('btnDay').addEventListener('click', function () { state.mode = 'day'; render(); });
+  document.getElementById('btnList').addEventListener('click', function () { state.mode = 'list'; render(); });
+  document.getElementById('fab').addEventListener('click', function () { state.menuOpen = !state.menuOpen; render(); });
+  document.getElementById('scrim').addEventListener('click', function () { state.menuOpen = false; render(); });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && state.menuOpen) { state.menuOpen = false; render(); document.getElementById('fab').focus(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
