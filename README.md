@@ -1,6 +1,6 @@
 # Prototypes
 
-The place to store all intermediate designs for the cal app.
+The place to store all intermediate designs for the [cal app](https://github.com/iydia/cal).
 
 ![one sec we're cooking](./assets/images/one_sec_cooking.png)
 
